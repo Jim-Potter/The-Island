@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The Little Island — A-Frame</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <style>
+      html, body { margin:0; height:100%; background:#000; }
+    </style>
+
+<script src="https://cdn.jsdelivr.net/npm/aframe-physics-system@5.0.0/dist/aframe-physics-system.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script>
+
+
+    <!-- Simple proximity trigger component (no animations) -->
+    <script>
+      AFRAME.registerComponent('proximity-trigger', {
+        schema: { radius: {type:'number', default:2} },
+        init() {
+          this.cam = null;
+          this.inside = false;
+          this.tmp = new THREE.Vector3();
+          this.ctmp = new THREE.Vector3();
+          this.el.sceneEl.addEventListener('loaded', () => {
+            this.cam = this.el.sceneEl.camera.el.object3D;
+          });
+        },
+        tick() {
+          if (!this.cam) return;
+          const p = this.el.object3D.getWorldPosition(this.tmp);
+          const c = this.cam.getWorldPosition(this.ctmp);
+          const d = p.distanceTo(c);
+          if (!this.inside && d < this.data.radius) { this.inside = true;  this.el.emit('prox-enter'); }
+          if ( this.inside && d >= this.data.radius) { this.inside = false; this.el.emit('prox-leave');  }
+        }
+      });
+    </script>
+  </head>
+
+  <body>
+    <a-scene renderer="colorManagement:true; physicallyCorrectLights:true"
+         physics="debug: false">
+
+      <!-- ========== Assets ========== -->
+      <a-assets timeout="20000">
+        <!-- MODELS -->
+        <a-asset-item id="island"  src="assets/models/island_xl.glb"></a-asset-item>
+		<a-asset-item id="house"  src="assets/models/house_xl.glb"></a-asset-item>
+        <a-asset-item id="shell"   src="assets/models/props/seashell.glb"></a-asset-item>
+        <a-asset-item id="lantern" src="assets/models/props/lantern/scene.gltf"></a-asset-item>
+        <a-asset-item id="mailbox" src="assets/models/props/mailbox/scene.gltf"></a-asset-item>
+        <a-asset-item id="chimes"  src="assets/models/props/wind_chime.glb"></a-asset-item>
+
+        <!-- AUDIO -->
+        <audio id="windLoop"    src="assets/sfx/ambient_wind_loop.mp3" preload="auto" crossorigin="anonymous"></audio>
+        <audio id="seaWhisper"  src="assets/sfx/sea_whisper.mp3"       preload="auto" crossorigin="anonymous"></audio>
+        <audio id="clickSfx"    src="assets/sfx/click.mp3"             preload="auto" crossorigin="anonymous"></audio>
+        <audio id="chimeSfx"    src="assets/sfx/chime.mp3"             preload="auto" crossorigin="anonymous"></audio>
+
+        <!-- SKY -->
+        <img id="skyTex" src="assets/sky/sky2.jfif" crossorigin="anonymous" />
+      </a-assets>
+
+      <!-- ========== Environment ========== -->
+      <!-- Skybox -->
+      <a-sky src="#skyTex" rotation="0 -90 0"></a-sky>
+
+      <!-- Ambient wind -->
+      <a-entity sound="src:#windLoop; autoplay:true; loop:true; positional:false; volume:0.45"></a-entity>
+
+      <!-- Lights -->
+      <a-entity light="type:hemisphere; intensity:0.9; color:#ffffff; groundColor:#8aa" position="0 5 0"></a-entity>
+      <a-entity light="type:directional; intensity:0.6; castShadow:false" position="2 6 3"></a-entity>
+
+      <!-- island -->
+      <a-entity id="islandEnt" gltf-model="#island" position="1.620 -3.051 -3.256" rotation="0 180 0" scale="0.5 0.5 0.5"></a-entity>
+
+      <!-- house -->
+      <a-entity id="houseEnt"
+          gltf-model="#house"
+          position="1.650 -3.081 -3.481" rotation="0 180 0" scale="0.5 0.5 0.5">
+</a-entity> 
+
+
+      <!-- ========== Interactive Objects ========== -->
+
+      <!-- (1) Shell -->
+      <a-entity id="shellEnt" class="interactive"
+          position="0 -0.1 0"
+          sound="src:#seaWhisper; autoplay:false; loop:true; positional:true; poolSize:4; distanceModel:linear; refDistance:1.2; rolloffFactor:1.2">
+        <a-entity gltf-model="#shell" scale="0.01 0.01 0.01"></a-entity>
+</a-entity>
+
+
+
+      <a-entity id="lanternEnt" class="interactive"
+          gltf-model="#lantern"
+          position="1.828 1.879 -4.414"
+          rotation="0 -25 0"
+          scale="0.003 0.003 0.003"
+          sound="src:#clickSfx; on: click; positional:true; refDistance:1; rolloffFactor:1.5">
+  <a-entity id="lanternLight" light="type:point; intensity:0; distance:5" position="0 0 0"></a-entity>
+</a-entity>
+
+
+      <!-- (3) Wind chimes -->
+      <a-entity id="chimesEnt"
+          position="3.8736 -0.1 -2.2441"
+          proximity-trigger="radius:2.0"
+          sound="src:#chimeSfx; on: prox-enter; positional:true; poolSize:3; refDistance:1.2; rolloffFactor:1.4">
+      <a-entity gltf-model="#chimes" scale="0.01 0.01 0.01"></a-entity>
+</a-entity>
+
+
+      <!-- (4) Mailbox -->
+      <a-entity id="mailboxEnt" class="interactive"
+          gltf-model="#mailbox"
+          position="1.8736 0.090 -2.244"
+          scale="5 5 5"
+          sound="src:#clickSfx; on: click; positional:true; refDistance:1; rolloffFactor:1.5">
+        <!-- Note card -->
+        <a-entity id="mailCard" position="0 0.45 0.08" visible="false">
+          <a-plane width="1.2" height="0.32" color="#000" opacity="0.55"></a-plane>
+          <a-entity position="0 0 0.01"
+                    text="value: Welcome to your own private island. \n Just relax and enjoy your stay.; 
+                          align:center; width:1.6; color:#FFFFFF"></a-entity>
+        </a-entity>
+        <a-sound id="mailClick" src="#clickSfx" on="click" positional="true"
+                 refDistance="1" rolloffFactor="1.5"></a-sound>
+      </a-entity>
+
+<!-- Camera rig -->
+<a-entity id="rig"
+          position="0 1.1 1.2"
+          movement-controls="fly:false; speed:0.6"
+          kinematic-body="radius:0.3; height:1.6">
+  <a-entity camera look-controls
+            raycaster="objects: .interactive; far: 8">
+    <a-entity cursor="rayOrigin: mouse"></a-entity>
+    <a-entity cursor="fuse:true; fuseTimeout:1200"
+              position="0 0 -1"
+              geometry="primitive:ring; radiusInner:0.01; radiusOuter:0.015"
+              material="shader:flat; opacity:0.9"></a-entity>
+  </a-entity>
+</a-entity>
+
+
+
+      <!-- ========== Logic ========== -->
+      <script>
+        // Seashell: play while gazing, stop when you look away
+        const shellEl = document.querySelector('#shellEnt');
+        shellEl.addEventListener('mouseenter', () => {
+          shellEl.components.sound.playSound();
+        });
+        shellEl.addEventListener('mouseleave', () => {
+          shellEl.components.sound.stopSound();
+        });
+
+        // Lantern: toggle point light + label (unchanged)
+        const lantern = document.querySelector('#lanternEnt');
+        const lanternLight = document.querySelector('#lanternLight');
+        const lanternLabel = document.querySelector('#lanternLabel');
+        let lampOn = false;
+        lantern.addEventListener('click', () => {
+          lampOn = !lampOn;
+          lanternLight.setAttribute('light', 'intensity', lampOn ? 1.2 : 0);
+          lanternLabel.setAttribute('visible', lampOn);
+        });
+
+        // Mailbox: show/hide note card on gaze (unchanged)
+        const mailbox = document.querySelector('#mailboxEnt');
+        const mailCard = document.querySelector('#mailCard');
+        mailbox.addEventListener('mouseenter', () => mailCard.setAttribute('visible', true));
+        mailbox.addEventListener('mouseleave', () => mailCard.setAttribute('visible', false));
+      </script>
+
+    </a-scene>
+  </body>
+</html>
